@@ -1,0 +1,17 @@
+fastapi
+uvicorn
+torch
+transformers
+numpy
+pandas
+librosa
+soundfile
+webrtcvad
+praat-parselmouth
+resemblyzer
+scikit-learn
+scipy
+openai-whisper
+python-multipart
+sentencepiece
+tqdm
