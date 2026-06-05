@@ -375,7 +375,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import os
 import uuid
 import soundfile as sf
-
+import shutil
 from datetime import datetime
 
 # ============================================================
@@ -386,6 +386,9 @@ from database import db
 from routes.auth_routes import (
     router as auth_router
 )
+from routes.doc_routes import (router as doctor_router)
+from routes.admin_routes import router as admin_router
+from routes.pat_routes import router as pat_router
 
 # ============================================================
 # AUDIO
@@ -418,7 +421,9 @@ from fusion.fusion_inference import predict_fusion
 
 app = FastAPI()
 app.include_router(auth_router)
-
+app.include_router(admin_router)
+app.include_router(pat_router)
+app.include_router(doctor_router)
 # ============================================================
 # CORS
 # ============================================================
@@ -810,11 +815,85 @@ async def predict_fusion_api(
 
         except Exception:
             pass
+# @app.post("/predict-fusion-new")
 
+# async def predict_fusion_api(
+#     file: UploadFile = File(...)
+# ):
 
-# ============================================================
-# TREND API
-# ============================================================
+#     uid = str(uuid.uuid4())
+
+#     temp_path = f"temp_{uid}.wav"
+
+#     try:
+
+#         # ====================================================
+#         # SAVE FILE
+#         # ====================================================
+
+#         with open(temp_path, "wb") as buffer:
+
+#             shutil.copyfileobj(
+#                 file.file,
+#                 buffer
+#             )
+
+#         # ====================================================
+#         # PREDICTION
+#         # ====================================================
+
+#         result = predict_fusion_complete(
+#             temp_path
+#         )
+
+#         # ====================================================
+#         # FINAL RESPONSE
+#         # ====================================================
+
+#         response_data = {
+
+#             "session_id": uid,
+
+#             "transcript": result["transcript"],
+
+#             "cleaned_text": result["cleaned_text"],
+
+#             "fusion_prediction": result[
+#                 "fusion_prediction"
+#             ],
+
+#             "sentiment": result[
+#                 "sentiment"
+#             ]
+#         }
+
+#         print(
+#             "\n========== FINAL API RESPONSE =========="
+#         )
+
+#         print(response_data)
+
+#         return response_data
+
+#     except Exception as e:
+
+#         return {
+#             "error": str(e)
+#         }
+
+#     finally:
+
+#         try:
+
+#             if os.path.exists(temp_path):
+#                 os.remove(temp_path)
+
+#         except Exception:
+#             pass
+
+# # ============================================================
+# # TREND API
+# # ============================================================
 
 @app.get("/sessions/trend")
 async def get_trend_data():
@@ -882,3 +961,96 @@ async def get_trend_data():
         return {
             "error": str(e)
         }
+from datetime import datetime
+from bson import ObjectId
+from database import analysis_collection
+
+
+# @app.post("/analysis/save")
+# async def save_analysis(data: dict):
+
+#     analysis = {
+
+#         "patient_id": data.get("patient_id"),
+
+#         "analysis_type": data.get("analysis_type"),
+
+#         "depression_score": data.get("depression_score"),
+
+#         "risk_level": data.get("risk_level"),
+
+#         "transcript": data.get("transcript"),
+
+#         "recommendation": data.get("recommendation"),
+
+#         "created_at": datetime.utcnow(),
+#     }
+
+#     result = analysis_collection.insert_one(analysis)
+
+#     return {
+#         "success": True,
+#         "id": str(result.inserted_id)
+#     }
+
+@app.post("/analysis/save")
+async def save_analysis(data: dict):
+
+    analysis = {
+
+        "patient_id": data.get("patient_id"),
+
+        "analysis_type": data.get("analysis_type"),
+
+        "depression_score": data.get("depression_score"),
+
+        "risk_level": data.get("risk_level"),
+
+        "transcript": data.get("transcript"),
+
+        "recommendation": data.get("recommendation"),
+
+        "created_at": datetime.utcnow(),
+    }
+
+    result = await analysis_collection.insert_one(
+        analysis
+    )
+
+    return {
+
+        "success": True,
+
+        "id": str(result.inserted_id)
+    }
+@app.get("/patient/history/{patient_id}")
+async def get_patient_history(patient_id: str):
+
+    results = list(
+        analysis_collection.find(
+            {"patient_id": patient_id}
+        ).sort("created_at", -1)
+    )
+
+    formatted = []
+
+    for item in results:
+
+        formatted.append({
+
+            "id": str(item["_id"]),
+
+            "score": item.get("depression_score"),
+
+            "risk_level": item.get("risk_level"),
+
+            "analysis_type": item.get("analysis_type"),
+
+            "transcript": item.get("transcript"),
+
+            "recommendation": item.get("recommendation"),
+
+            "created_at": item.get("created_at").isoformat(),
+        })
+
+    return formatted
